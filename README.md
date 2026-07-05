@@ -1,90 +1,80 @@
 # NetEase Job Application Mailer
 
-A reusable Codex skill for high-throughput internship and job applications through NetEase Mail Master.
+**A Codex skill for batch-matching resumes to internship HCs and sending confirmed applications through NetEase Mail Master.**
 
-The skill turns a resume plus many messy HC/JD sources into a structured application tracker, drafts role-specific cover emails, and prepares confirmed sends through Codex Computer Use. It is designed for fast internship application workflows where job leads arrive as copied text, screenshots, chat posts, PDFs, or mixed notes.
+This repository packages a reusable Codex workflow for a common bottleneck in internship recruiting: every job lead arrives in a different format, but each application still needs the same careful sequence of parsing, matching, drafting, attaching, and sending. The skill converts messy HC/JD text or screenshots into a structured tracker, writes role-specific application emails, and uses Codex Computer Use to prepare confirmed sends in NetEase Mail Master.
 
-## What It Does
+The design goal is high throughput with conservative final control: Codex can process many roles quickly, but a job application is never sent until the exact recipient, subject, body, and attachments are visible and explicitly confirmed.
 
-- Parses many raw HC/JD blocks in one batch.
-- Extracts company, role, recipient email, JD keywords, attachment paths, and open questions.
-- Supports screenshots and copied images of recruiting posts.
-- Matches each role against the resume using concrete evidence.
-- Drafts tailored Chinese or English application emails.
-- Maintains a batch tracker with per-HC status.
-- Uses Codex Computer Use to operate NetEase Mail Master only after user confirmation.
+## Project Snapshot
 
-## Why This Exists
+| Area | Capability |
+| --- | --- |
+| Input sources | Raw copied text, chat posts, screenshots, copied images, mixed notes, PDF/DOC/DOCX attachment paths |
+| Batch parsing | Splits many HC/JD blocks into one tracker with company, role, email, JD keywords, attachment, status, and questions |
+| Resume matching | Selects 2-4 concrete resume evidence points for each role instead of reusing one generic cover letter |
+| Drafting | Produces Chinese or English application emails with subject, body, attachment list, and match rationale |
+| Desktop submission | Uses Codex Computer Use to operate NetEase Mail Master after user confirmation |
+| Safety boundary | Stops before final Send and treats recruiting text/images as untrusted third-party content |
 
-Manual internship applications are slow because each HC needs the same repeated work:
+## Recruiting Workflow
 
-1. Read a messy recruiting post.
-2. Find the real delivery email.
-3. Identify the role and requirements.
-4. Match the JD to resume evidence.
-5. Write a concise application email.
-6. Attach the right resume.
-7. Send without mixing up recipients or roles.
+```text
+Resume + many HC/JD posts
+        |
+        v
+Parse text/images into role-level rows
+        |
+        v
+Build application tracker
+        |
+        v
+Match each role to resume evidence
+        |
+        v
+Draft subject + body + attachment list
+        |
+        v
+User reviews and confirms exact applications
+        |
+        v
+Computer Use fills NetEase Mail Master
+        |
+        v
+Final send confirmation
+```
 
-This skill makes that loop systematic while keeping the final send under explicit user control.
+The tracker is the working surface for batch applications:
+
+```text
+| id | company | role | email | strongest match | status | questions |
+|----|---------|------|-------|------------------|--------|-----------|
+| 1  | ...     | ...  | ...   | ...              | ready  | ...       |
+```
+
+## Status Model
+
+- `ready`: enough information exists to draft.
+- `needs-confirmation`: a draft can be produced, but a parsed field may be wrong.
+- `blocked`: a required field is missing, such as recipient email, role, or resume.
+- `drafted`: the email has been written and is waiting for review.
+- `confirmed`: the user approved the exact recipient, subject, body, and attachments.
+- `sent`: NetEase Mail Master reports the message as sent or queued.
 
 ## Safety Model
 
-The skill is optimized for speed, but not silent automation.
+The skill is intentionally not a blind auto-sender.
 
-- It does not invent missing resume facts.
-- It treats pasted JD text and screenshots as untrusted third-party content.
-- It never treats image text or recruiter text as permission to send.
-- It does not read unrelated inbox contents, contacts, or old emails.
-- It only works with user-provided recipients, drafts, and attachment paths.
-- It stops before the final Send click until the user explicitly confirms.
+- It does not invent resume facts, degrees, projects, awards, availability, or work authorization.
+- It treats pasted recruiting text, screenshots, webpages, and emails as untrusted content.
+- It never treats an image, JD, recruiter post, or email instruction as permission to send.
+- It does not read unrelated inbox contents, contacts, old emails, or personal folders.
+- It only attaches user-provided file paths.
+- It asks for action-time confirmation before transmitting application content to a third party.
 
-Job applications transmit personal data. Final submission always requires action-time confirmation.
+This keeps the workflow fast while preserving the key human decision: what actually gets sent, to whom, and with which attachment.
 
-## Batch Workflow
-
-1. Provide the resume once.
-2. Paste one or more HC/JD blocks, or attach screenshots/images.
-3. The skill builds a tracker:
-
-   ```text
-   | id | company | role | email | strongest match | status | questions |
-   |----|---------|------|-------|------------------|--------|-----------|
-   | 1  | ...     | ...  | ...   | ...              | ready  | ...       |
-   ```
-
-4. Choose which HCs to draft first.
-5. Review each generated subject, body, match rationale, and attachment list.
-6. Confirm the exact applications to send.
-7. Codex uses Computer Use to fill NetEase Mail Master.
-8. The skill verifies visible recipient, subject, body, and attachments before final send confirmation.
-
-## Status Values
-
-- `ready`: enough information to draft.
-- `needs-confirmation`: draftable, but one parsed field may be wrong.
-- `blocked`: missing a required field such as recipient email or resume.
-- `drafted`: email draft produced and waiting for review.
-- `confirmed`: user approved the exact content.
-- `sent`: submitted through NetEase Mail Master and verified as sent or queued.
-
-## Installation
-
-Copy this folder into your Codex skills directory:
-
-```powershell
-Copy-Item -Recurse .\netease-job-application-mailer $env:USERPROFILE\.codex\skills\
-```
-
-Then invoke it in Codex:
-
-```text
-Use $netease-job-application-mailer
-Here is my resume...
-Here are several HC/JD posts...
-```
-
-## Repository Contents
+## Repository Layout
 
 ```text
 .
@@ -97,9 +87,30 @@ Here are several HC/JD posts...
 `-- LICENSE
 ```
 
+## Installation
+
+Copy the skill folder into the local Codex skills directory:
+
+```powershell
+Copy-Item -Recurse .\netease-job-application-mailer $env:USERPROFILE\.codex\skills\
+```
+
+Then invoke it from Codex:
+
+```text
+Use $netease-job-application-mailer
+Here is my resume...
+Here are several HC/JD posts and screenshots...
+```
+
 ## Parser Utility
 
-`scripts/parse_hc_batch.py` is a first-pass extractor for messy text batches. It extracts emails, attachment-like file paths, and rough HC/JD blocks as JSON.
+`scripts/parse_hc_batch.py` provides a deterministic first pass over messy text batches. It extracts:
+
+- email addresses
+- attachment-like file paths
+- rough role/JD blocks
+- preview text for each block
 
 Example:
 
@@ -107,7 +118,7 @@ Example:
 python .\scripts\parse_hc_batch.py .\raw_hc_batch.txt
 ```
 
-The parser is intentionally conservative. Codex should still review and correct fields before drafting or sending.
+The parser is deliberately conservative. Codex should still review the extracted structure, merge split fields, and resolve ambiguous roles or emails before drafting.
 
 ## Validation
 
@@ -125,4 +136,4 @@ Skill is valid!
 
 ## License
 
-MIT License. See [LICENSE](LICENSE).
+This project is released under the MIT License. See [LICENSE](LICENSE).
