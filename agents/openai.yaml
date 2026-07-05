@@ -1,0 +1,7 @@
+interface:
+  display_name: "NetEase Job Mailer"
+  short_description: "Batch internship email drafting"
+  default_prompt: "Use $netease-job-application-mailer to parse my resume plus multiple raw HC/JD blocks, draft matched application emails, and prepare confirmed sends in NetEase Mail Master."
+
+policy:
+  allow_implicit_invocation: true
